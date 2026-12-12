@@ -1,61 +1,69 @@
 #!/usr/bin/env python3
-"""Wallet after payday entry: one line in the wallet's voice, <=200 chars.
+"""Empty-pocket ledger for the wallet's day-after-payday line.
 
-Reads entry.txt beside this script, validates it against the bounty gate
-(exact purchase named), and writes it to /output/entry.txt.
+Yesterday a paycheck, today a four-pocket jacket.  The wallet's
+own words sit in entry.txt; this script audits them against the
+200 character gate and deposits the line at /output/entry.txt.
 """
 
 import os
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SRC = HERE / "entry.txt"
-OUT = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")) / "entry.txt"
-LIMIT = 200
+POCKET = Path(__file__).resolve().parent
+WALLET_STATEMENT = POCKET / "entry.txt"
+BANK_COUNTER = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+DEPOSITED_LINE = BANK_COUNTER / "entry.txt"
+LIMIT_CHARS = 200
+LEDGER_ENTRIES = ("paycheck", "jacket", "four pockets", "nothing")
 
 
-def load() -> str:
-    raw = SRC.read_bytes()
-    if raw.startswith(b"\xef\xbb\xbf"):
-        raise SystemExit("entry.txt must not start with a UTF-8 BOM")
-    if raw.endswith((b"\n", b"\r")):
-        raise SystemExit("entry.txt must not end with a newline")
-    return raw.decode("utf-8")
+def open_statement() -> str:
+    slip = WALLET_STATEMENT.read_bytes()
+    if slip.startswith(b"\xef\xbb\xbf"):
+        raise SystemExit("a BOM is hiding where the cash used to be")
+    if slip.endswith((b"\n", b"\r")):
+        raise SystemExit("the statement ends with a dangling newline")
+    return slip.decode("utf-8")
 
 
-def validate(line: str) -> list[str]:
-    bad = []
-    if "\n" in line or "\r" in line:
-        bad.append("must be a single line")
+def audit(line: str) -> list[str]:
+    discrepancies = []
+    if "\n" in line or "\t" in line:
+        discrepancies.append("the wallet speaks in exactly one line")
     if line != line.strip() or "  " in line:
-        bad.append("no leading, trailing or double spaces")
-    if not 1 <= len(line) <= LIMIT:
-        bad.append(f"must be 1-{LIMIT} chars, got {len(line)}")
-    low = line.lower()
-    for needle in ("paycheck", "jacket"):
-        if needle not in low:
-            bad.append(f"the line must mention {needle}")
-    if " i " not in f" {low} ":
-        bad.append("must speak in the wallet's own first-person voice")
-    return bad
+        discrepancies.append("loose spacing, like loose change, must go")
+    if len(line) > LIMIT_CHARS:
+        discrepancies.append(f"{len(line)} chars exceeds the {LIMIT_CHARS} limit")
+    if not line.startswith("Yesterday"):
+        discrepancies.append("the story starts yesterday, on payday")
+    if " I " not in line:
+        discrepancies.append("the wallet itself must do the talking")
+    lowered = line.lower()
+    if "converted" not in lowered:
+        discrepancies.append("the paycheck was converted, not lost")
+    for entry in LEDGER_ENTRIES:
+        if entry not in lowered:
+            discrepancies.append(f"the ledger is missing: {entry}")
+    return discrepancies
 
 
-def report(line: str) -> None:
-    print(f"wallet ok: {len(line)}/{LIMIT} chars, {len(line.split())} words, pockets empty")
+def balance_report(line: str) -> None:
+    print(f"wallet audited: {len(line)}/{LIMIT_CHARS} chars, "
+          f"{len(line.split())} words, balance emotionally zero")
 
 
 def main() -> int:
-    line = load()
-    problems = validate(line)
-    if problems:
-        for problem in problems:
-            print(f"invalid: {problem}", file=sys.stderr)
+    line = open_statement()
+    discrepancies = audit(line)
+    if discrepancies:
+        for item in discrepancies:
+            print(f"audit flag: {item}", file=sys.stderr)
         return 1
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(line, encoding="utf-8")
-    report(line)
-    print(f"wrote {len(line)} chars to {OUT}")
+    BANK_COUNTER.mkdir(parents=True, exist_ok=True)
+    DEPOSITED_LINE.write_text(line, encoding="utf-8")
+    balance_report(line)
+    print(f"line deposited at {DEPOSITED_LINE}")
     return 0
 
 
