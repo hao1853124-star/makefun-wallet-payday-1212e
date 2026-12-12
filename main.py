@@ -41,6 +41,10 @@ def validate(line: str) -> list[str]:
     return bad
 
 
+def report(line: str) -> None:
+    print(f"wallet ok: {len(line)}/{LIMIT} chars, {len(line.split())} words, pockets empty")
+
+
 def main() -> int:
     line = load()
     problems = validate(line)
