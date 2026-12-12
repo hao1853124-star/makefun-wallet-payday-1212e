@@ -54,6 +54,7 @@ def main() -> int:
         return 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(line, encoding="utf-8")
+    report(line)
     print(f"wrote {len(line)} chars to {OUT}")
     return 0
 
